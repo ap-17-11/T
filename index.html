@@ -254,6 +254,9 @@ h1{font-size:clamp(64px,19vw,104px)}
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
 <script>
 {
+try{history.scrollRestoration='manual'}catch(e){}
+if(location.hash)try{history.replaceState(null,'',location.pathname+location.search)}catch(e){}
+scrollTo(0,0);addEventListener('pageshow',()=>scrollTo(0,0));addEventListener('load',()=>{scrollTo(0,0);setTimeout(()=>scrollTo(0,0),60)});
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const touch=matchMedia('(hover: none)').matches;
 const $=id=>document.getElementById(id);
