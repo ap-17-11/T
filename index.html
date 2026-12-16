@@ -44,7 +44,7 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center;trans
 .pill{height:calc(46*var(--u));min-height:40px;padding:0 calc(24*var(--u));border-radius:99px;background:var(--ink);color:#120a0b;transition:transform .2s var(--out)}
 .pill:active{transform:scale(.97)}
 .center{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);text-align:center;width:min(92vw,1200px)}
-h1{font-size:calc(150*var(--u));line-height:.92;letter-spacing:-.015em;margin:0}
+h1{font-optical-sizing:none;font-variation-settings:"opsz" 28;font-size:calc(150*var(--u));line-height:.92;letter-spacing:-.015em;margin:0}
 h1 em{font-style:italic;color:#f7d9dd;display:inline-block;font-size:.58em;line-height:1;margin-top:.14em}
 .cap{margin:calc(40*var(--u)) auto 0;font-size:calc(20*var(--u));line-height:1.4;color:var(--mute);max-width:32ch}
 .go{margin:calc(34*var(--u)) auto 0;width:calc(60*var(--u));height:calc(60*var(--u));min-width:48px;min-height:48px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;color:var(--ink);background:transparent;transition:background-color .3s ease,color .3s ease,transform .16s var(--out);cursor:pointer;pointer-events:auto}
@@ -92,7 +92,7 @@ h2 em{font-style:italic;color:#f7d9dd}
 #letter .sig{font-style:italic;color:#f7d9dd;margin-top:1.6em}
 
 #close{min-height:80vh;text-align:center;align-items:center}
-#close h2{font-size:clamp(64px,13vw,220px);font-style:italic;margin:0;line-height:.9;text-shadow:0 4px 40px #0b0607,0 0 80px #0b0607}
+#close h2{font-size:clamp(64px,13vw,220px);font-style:italic;margin:0;line-height:.9;font-optical-sizing:none;font-variation-settings:"opsz" 20;font-weight:500;-webkit-text-stroke:.012em currentColor;text-shadow:0 4px 40px #0b0607,0 0 80px #0b0607}
 #close p{text-shadow:0 2px 20px #0b0607}
 #close p{color:var(--mute);margin:24px 0 0}
 footer{position:relative;z-index:3;background:var(--bg);padding:28px max(6vw,20px) 40px;border-top:1px solid var(--line);font-size:13px;color:var(--mute);display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
@@ -242,7 +242,7 @@ h1{font-size:clamp(64px,19vw,104px)}
     <div class="bouquet" id="bouquet"></div>
     <h2>Happy birthday.</h2>
     <p><time datetime="2027-01-09">9 January 2027</time></p>
-    <p>From Anantha, with all the roses.</p>
+    <p>From Anantha, with lots of love.</p>
   </section>
 </main>
 <footer>
