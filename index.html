@@ -33,6 +33,17 @@ h1,h2,.serif{font-family:"Bodoni Moda",Didot,Georgia,serif;font-weight:400}
 #loader.gone{opacity:0;visibility:hidden}
 @keyframes pulse{to{transform:scale(.4);opacity:.4}}
 
+/* sound button */
+.snd{position:fixed;left:max(18px,2vw);bottom:max(18px,2.4vh);z-index:30;display:flex;align-items:center;gap:10px;height:44px;padding:0 18px 0 14px;border-radius:99px;border:1px solid #f5ece455;background:rgba(11,6,7,.55);color:var(--ink);font:500 13px Geist,sans-serif;letter-spacing:.03em;cursor:pointer;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);transition:transform .16s var(--out),background-color .25s ease,opacity 1.6s ease;opacity:0}
+.snd.show{opacity:1}
+.snd:active{transform:scale(.97)}
+.snd svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.snd .w{opacity:1;transition:opacity .25s ease}
+.snd.off .w{opacity:0}
+.snd .x{opacity:0;transition:opacity .25s ease}
+.snd.off .x{opacity:1}
+@media (hover:hover) and (pointer:fine){.snd:hover{background:rgba(245,236,228,.14)}}
+
 /* hero */
 #hero{position:relative;z-index:2;height:260vh}
 .ui{position:sticky;top:0;height:100vh;height:100svh;opacity:0;transition:opacity 1.6s ease}
@@ -249,6 +260,7 @@ h1{font-size:clamp(64px,19vw,104px)}
   <span>Made for Tengxin by Anantha</span>
   <span>Photographs: <a href="https://commons.wikimedia.org/wiki/File:Blanche_Rose_on_black_background.jpg">rose by Filo gèn'</a> and <a href="https://commons.wikimedia.org/wiki/File:Apis_mellifera_20260613.jpg">honeybee</a>, Wikimedia Commons, <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a></span>
 </footer>
+<button class="snd off" id="snd" aria-pressed="false" aria-label="Turn sound on"><svg viewBox="0 0 24 24"><path d="M4 9.5v5h3.5L12 18.5v-13L7.5 9.5z"/><path class="w" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg><span id="sndl">Tap for sound</span></button>
 <div id="loader"><span></span></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -303,7 +315,7 @@ function rosePhotoFallbacks(){
 
 /* ---------- WebGL canopy ---------- */
 let renderer,scene,camera,mat,pts,running=true;const CAMZ=6,tmul=reduce?.3:1;
-const mouse={x:0,y:0,tx:0,ty:0};let hover=0,hoverT=0,drift=1,travel=0,intro=0,avoidAmt=0,last=performance.now();
+const mouse={x:0,y:0,tx:0,ty:0};let lastSY=0,hover=0,hoverT=0,drift=1,travel=0,intro=0,avoidAmt=0,last=performance.now();
 function build(){
   try{renderer=new THREE.WebGLRenderer({antialias:false,alpha:true,powerPreference:'high-performance'})}catch(e){renderer=null}
   if(!renderer){document.body.classList.add('nogl');return}
@@ -531,7 +543,7 @@ void main(){
   const m=new THREE.Mesh(g,burstMat);m.frustumCulled=false;m.renderOrder=3;scene.add(m);
 }
 function spawnBurst(nx,ny,n){
-  if(!burstAttr)return;const R=Math.random,now=performance.now()/1000;
+  if(!burstAttr)return;const R=Math.random,now=performance.now()/1000;sfx.burst(nx);
   camera.updateMatrixWorld();
   V1.set(nx,ny,.5).unproject(camera).sub(camera.position).normalize();
   V2.copy(camera.position).addScaledVector(V1,7);
@@ -609,6 +621,7 @@ function stepBees(dt,t){
     const want=b.follow?1:Math.min(1,b.u/.05)*(1-Math.max(0,(b.u-.93)/.07));
     b.vis+=(want-b.vis)*Math.min(1,dt*5);
     const sc=b.s*b.vis;b.g.visible=sc>.02;if(!b.g.visible)return;
+    if(b.u<.5)b.chimed=false;else if(!b.chimed&&b.pos.z>CAMZ-3.6){b.chimed=true;sfx.play(72+[0,2,4,7,9][Math.floor(Math.random()*5)],Math.max(-1,Math.min(1,b.pos.x/3)),.07)}
     b.g.position.copy(b.pos);b.g.position.y+=Math.sin(t*9+b.seed)*.03;b.g.scale.setScalar(sc);
     const spd=b.vel.length();
     V2.copy(camera.position).sub(b.pos).normalize();
@@ -633,7 +646,7 @@ function hitBee(x,y){
 addEventListener('pointerdown',e=>{
   if(!renderer)return;
   const hit=hitBee(e.clientX,e.clientY);
-  if(hit){hit.b.flip=1;heartsBurst(hit.sx,hit.sy);return}
+  if(hit){hit.b.flip=1;heartsBurst(hit.sx,hit.sy);sfx.sparkle(hit.sx/innerWidth*2-1);return}
   if(e.target.closest&&e.target.closest('a,button,.bed,.hold,.deco,input,textarea'))return;
   spawnBurst((e.clientX/innerWidth)*2-1,-((e.clientY/innerHeight)*2-1),reduce?6:16);
 });
@@ -654,7 +667,7 @@ function newPetal(any){const z=Math.random();return{x:Math.random()*innerWidth,y
 const pm={x:.5,y:.5,sx:.5,sy:.5};
 
 const burstP=[];
-function burst(x0,y0,n){if(reduce)n=Math.min(n,6);for(let i=0;i<n;i++){const an=Math.random()*6.283,sp=80+Math.random()*260,z=.3+Math.random()*.6;burstP.push({x:x0,y:y0,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp-120,z,s:10+z*26,r:Math.random()*6.28,vr:(Math.random()-.5)*6,fl:Math.random()*6.28,vf:2+Math.random()*3,c:Math.floor(Math.random()*sprites.length),life:2.6+Math.random()})}}
+function burst(x0,y0,n){sfx.sparkle(x0/innerWidth*2-1);if(reduce)n=Math.min(n,6);for(let i=0;i<n;i++){const an=Math.random()*6.283,sp=80+Math.random()*260,z=.3+Math.random()*.6;burstP.push({x:x0,y:y0,vx:Math.cos(an)*sp,vy:Math.sin(an)*sp-120,z,s:10+z*26,r:Math.random()*6.28,vr:(Math.random()-.5)*6,fl:Math.random()*6.28,vf:2+Math.random()*3,c:Math.floor(Math.random()*sprites.length),life:2.6+Math.random()})}}
 function petal(p,x,y,al){const fx=.25+.75*Math.abs(Math.cos(p.fl));const lv=p.z>.88?3:p.z>.72?2:p.z<.12?1:0;const sp=sprites[p.c][lv];
   px.save();px.translate(x,y);px.rotate(p.r);px.scale(fx,1);px.globalAlpha=al*(.55+.45*Math.abs(Math.cos(p.fl)));
   const k=p.s/64;px.drawImage(sp,-sp.width*k/2,-sp.height*k/2,sp.width*k,sp.height*k);px.restore()}
@@ -785,12 +798,68 @@ function roseInit(){
   $('holdRs').src=roseURL[1];$('holdLf').src=leafURL[0];
 }
 
+/* ---------- generative ambient sound: original, made live in the browser ---------- */
+const sfx=(()=>{
+  let ac,master,verb,dry,on=false,timer=0,chord=0,lastSp=0;
+  const sc=[0,2,4,7,9],hz=m=>440*Math.pow(2,(m-69)/12);
+  const chords=[[48,55,64,71],[45,52,60,67],[41,48,57,64],[43,50,59,66]];
+  const btn=$('snd'),lab=$('sndl');
+  function init(){
+    ac=new (window.AudioContext||window.webkitAudioContext)();
+    master=ac.createGain();master.gain.value=0;
+    const comp=ac.createDynamicsCompressor();master.connect(comp);comp.connect(ac.destination);
+    const len=Math.floor(ac.sampleRate*4.5),ib=ac.createBuffer(2,len,ac.sampleRate);
+    for(let c=0;c<2;c++){const d=ib.getChannelData(c);for(let i=0;i<len;i++)d[i]=(Math.random()*2-1)*Math.pow(1-i/len,2.6)}
+    verb=ac.createConvolver();verb.buffer=ib;const wet=ac.createGain();wet.gain.value=.55;verb.connect(wet);wet.connect(master);
+    dry=ac.createGain();dry.gain.value=.6;dry.connect(master);
+    setInterval(()=>{if(on)pad()},9000);
+  }
+  function bell(m,pan,vol,t0){
+    const t=t0||ac.currentTime,f=hz(m),g=ac.createGain();
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(vol,t+.008);g.gain.exponentialRampToValueAtTime(.0001,t+3.2);
+    [[1,1],[2.76,.22],[5.4,.07]].forEach(([r,a])=>{const o=ac.createOscillator();o.type='sine';o.frequency.value=f*r;const og=ac.createGain();og.gain.value=a;o.connect(og);og.connect(g);o.start(t);o.stop(t+3.3)});
+    let out=g;if(ac.createStereoPanner){const p=ac.createStereoPanner();p.pan.value=Math.max(-1,Math.min(1,pan));g.connect(p);out=p}
+    out.connect(dry);out.connect(verb);
+  }
+  function pad(){
+    const t=ac.currentTime,ch=chords[chord++%chords.length],g=ac.createGain();
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.16,t+5);g.gain.setValueAtTime(.16,t+9);g.gain.linearRampToValueAtTime(0,t+15);
+    const lp=ac.createBiquadFilter();lp.type='lowpass';lp.frequency.value=900;lp.connect(g);g.connect(dry);g.connect(verb);
+    ch.forEach(m=>[-6,6].forEach(d=>{const o=ac.createOscillator();o.type='triangle';o.frequency.value=hz(m);o.detune.value=d;const og=ac.createGain();og.gain.value=.25;o.connect(og);og.connect(lp);o.start(t);o.stop(t+15.2)}));
+  }
+  function tick(){
+    if(!on)return;
+    bell(60+sc[Math.floor(Math.random()*5)]+12*Math.floor(Math.random()*2.3),Math.random()*1.6-.8,.07+Math.random()*.05);
+    timer=setTimeout(tick,(1100+Math.random()*1700)/(1+api.energy*1.6));
+  }
+  function ui(){btn.classList.toggle('off',!on);btn.setAttribute('aria-pressed',on);btn.setAttribute('aria-label',on?'Turn sound off':'Turn sound on');lab.textContent=on?'Sound on':'Sound off'}
+  const api={energy:0,
+    set(v){
+      if(v&&!ac)init();on=v;
+      if(v){ac.resume();master.gain.cancelScheduledValues(ac.currentTime);master.gain.setValueAtTime(master.gain.value,ac.currentTime);master.gain.linearRampToValueAtTime(.55,ac.currentTime+3);pad();clearTimeout(timer);tick()}
+      else if(ac){master.gain.cancelScheduledValues(ac.currentTime);master.gain.setValueAtTime(master.gain.value,ac.currentTime);master.gain.linearRampToValueAtTime(0,ac.currentTime+.8);clearTimeout(timer)}
+      ui();
+    },
+    play(m,pan,v){if(on)bell(m,pan||0,v||.08)},
+    burst(pan){if(!on)return;const t=ac.currentTime;[0,1,2,3,4].forEach(k=>bell(72+sc[k]+(k>2?0:0),pan||0,.08,t+k*.07))},
+    sparkle(pan){if(!on)return;const n=performance.now();if(n-lastSp<250)return;lastSp=n;const t=ac.currentTime;[2,3,4].forEach((k,i)=>bell(79+sc[k],pan||0,.07,t+i*.09))}
+  };
+  btn.addEventListener('click',e=>{e.stopPropagation();auto=true;api.set(!on)});
+  let auto=false;
+  const first=e=>{if(auto)return;auto=true;if(!(e.target.closest&&e.target.closest('#snd')))api.set(true)};
+  addEventListener('pointerdown',first);addEventListener('keydown',first);
+  document.addEventListener('visibilitychange',()=>{if(!ac)return;if(document.hidden)ac.suspend();else if(on)ac.resume()});
+  setTimeout(()=>btn.classList.add('show'),reduce?0:1200);
+  return api;
+})();
+
 /* ---------- loop ---------- */
 const ui=$('ui');const nameEls=[...document.querySelectorAll('.center h1,.center .cap')];nameEls.forEach(el=>{el.style.opacity=0});
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
   hover+=((hoverT?1:0)-hover)*Math.min(1,dt*(hoverT?1.6:2.2));
   drift+=((hoverT?0:1)-drift)*Math.min(1,dt*1.5);
+  {const v=Math.abs(scrollY-lastSY)/Math.max(.001,dt)/1500;sfx.energy+=(Math.min(1,v)-sfx.energy)*Math.min(1,dt*2);lastSY=scrollY}
   const hh=innerHeight;avoidAmt+=((Math.min(1,Math.max(0,(scrollY-hh*.02)/(hh*.3))))-avoidAmt)*Math.min(1,dt*3);
   const nm=Math.min(1,Math.max(0,(scrollY-hh*.1)/(hh*.3)));nameEls.forEach(el=>{el.style.opacity=nm.toFixed(3);el.style.transform=`translateY(${((1-nm)*26).toFixed(1)}px)`});
   if(renderer){
