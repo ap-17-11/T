@@ -371,7 +371,7 @@ void main(){
   ndc+=normalize(dm+1e-5)/vec2(uAspect,1.0)*inf*.16*(1.0-h);
   float sdx=sign(ndc.x+1e-5);ndc.x=mix(ndc.x,sdx*(.74+.26*min(abs(ndc.x),1.2)),uAvoid*(1.0-h));
   cp.xy=ndc*cp.w;
-  vHole=aKind>1.5?1.0:mix(smoothstep(.2,.62,length(vec2(ndc.x*.8,ndc.y*1.15))),1.0,h);
+  vHole=aKind>1.5?1.0:mix(mix(1.0,smoothstep(.2,.62,length(vec2(ndc.x*.8,ndc.y*1.15))),uAvoid),1.0,h);
   gl_Position=cp;
   float depth=-mv.z;
   vFade=smoothstep(uFar,uFar*.45,depth)*smoothstep(.6,3.5,depth);
@@ -461,9 +461,9 @@ const petalCols=[[.5,.04,.14],[.72,.1,.24],[.85,.3,.42],[.93,.6,.66],[.97,.84,.8
 const rosePal=[[.62,.06,.16],[.78,.14,.27],[.88,.36,.47],[.95,.62,.68],[.98,.84,.84],[.99,.93,.88],[.93,.52,.45],[.55,.04,.12]];
 
 function buildFall(tex){
-  const n=touch?80:150,g=quadGeo(),A=new Float32Array(n*4),B=new Float32Array(n*4),C=new Float32Array(n*3),R=Math.random;
+  const n=touch?100:230,g=quadGeo(),A=new Float32Array(n*4),B=new Float32Array(n*4),C=new Float32Array(n*3),R=Math.random;
   for(let i=0;i<n;i++){
-    const ang=R()*6.283,rad=1.7+Math.pow(R(),.75)*15;
+    const ang=R()*6.283,rad=(R()<.6?.2:1.7)+Math.pow(R(),.75)*15;
     A.set([Math.cos(ang)*rad*1.5,Math.sin(ang)*rad*.9+2,R(),R()],i*4);
     const r=R(),k=r<.42?0:r<.86?1:2;
     const size=k===0?.8+R()*1.2:k===1?.5+R()*.55:.7+R()*.6;
@@ -495,7 +495,7 @@ void main(){
   vec4 cp=projectionMatrix*mv;cp.xy+=push*cp.w*(1.-h);
   float sdx=sign(nc.x+1e-5);float nx=mix(nc.x,sdx*(.74+.26*min(abs(nc.x),1.2)),uAvoid*(1.-h));cp.x+=(nx-nc.x)*cp.w;
   gl_Position=cp;
-  vHole=mix(.15,1.,smoothstep(.14,.6,length(vec2(nx*.8,nc.y*1.15))));
+  vHole=mix(1.,mix(.15,1.,smoothstep(.14,.6,length(vec2(nx*.8,nc.y*1.15)))),uAvoid);
   vFade=smoothstep(uDfar,uDfar*.62,d)*smoothstep(.9,3.4,d)*mix(1.,.15+.85*smoothstep(4.,12.,d),uAvoid);
   vGlow=inf;vBias=max(0.,(4.5-d)*.8)+max(0.,(d-32.)*.05);
   vUv=uv;vTint=aTint;vKind=aB.y;vSeed=aA.w;
@@ -589,17 +589,17 @@ function buildBees(){
   }
 }
 function stepBees(dt,t){
-  const act=performance.now()-cur.t<2800,av=avoidAmt;
+  const act=performance.now()-cur.t<6000,av=avoidAmt;
   const camDirNdc=(nx,ny,dist)=>{V1.set(nx,ny,.5).unproject(camera).sub(camera.position).normalize();return V1.multiplyScalar(dist).add(camera.position)};
   bees3.forEach((b,i)=>{
-    b.follow=act&&i<2&&av<.35;
+    const fw=act?1-Math.min(1,av/.5):0;b.follow=fw>.5;
     b.u+=dt*tmul/b.dur;
-    if(b.u>=1){if(b.follow)b.u=.999;else newPath(b)}
+    if(b.u>=1){if(fw>0)b.u=.999;else newPath(b)}
     const pp=b.path.getPoint(Math.min(.999,b.u));
     pp.x+=Math.sin(t*2.3+b.seed*9)*.18;pp.y+=Math.sin(t*3.1+b.seed*5)*.15;
     if(av>0){const dd=Math.max(1.5,CAMZ-pp.z),half=dd*Math.tan(camera.fov*Math.PI/360)*camera.aspect;pp.x+=(b.side*Math.max(Math.abs(pp.x),.9*half)-pp.x)*av}
     let tgt=pp;
-    if(b.follow){const o=camDirNdc(mouse.x,mouse.y,4.4);tgt=o.add(V3.set(Math.cos(t*1.9+i*3)*.75,Math.sin(t*2.5+i)*.4+.35,Math.sin(t*1.6+i)*.5))}
+    if(fw>0){const o=camDirNdc(mouse.x,mouse.y,4.4+(i%3)*.5);o.add(V3.set(Math.cos(t*1.9+i*3)*(.6+i*.1),Math.sin(t*2.5+i)*.4+.3,Math.sin(t*1.6+i)*.5));tgt=pp.multiplyScalar(1-fw).addScaledVector(o,fw)}
     const k=b.follow?7:4.5,c=b.follow?5:3.6;
     b.vel.x+=((tgt.x-b.pos.x)*k-b.vel.x*c)*dt;b.vel.y+=((tgt.y-b.pos.y)*k-b.vel.y*c)*dt;b.vel.z+=((tgt.z-b.pos.z)*k-b.vel.z*c)*dt;
     b.pos.addScaledVector(b.vel,dt);
@@ -788,8 +788,8 @@ function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
   hover+=((hoverT?1:0)-hover)*Math.min(1,dt*(hoverT?1.6:2.2));
   drift+=((hoverT?0:1)-drift)*Math.min(1,dt*1.5);
-  const hh=innerHeight;avoidAmt+=((Math.min(1,Math.max(0,(scrollY-hh*.12)/(hh*.4))))-avoidAmt)*Math.min(1,dt*3);
-  const nm=Math.min(1,Math.max(0,(scrollY-hh*.05)/(hh*.3)));nameEls.forEach(el=>{el.style.opacity=nm.toFixed(3);el.style.transform=`translateY(${((1-nm)*26).toFixed(1)}px)`});
+  const hh=innerHeight;avoidAmt+=((Math.min(1,Math.max(0,(scrollY-hh*.02)/(hh*.3))))-avoidAmt)*Math.min(1,dt*3);
+  const nm=Math.min(1,Math.max(0,(scrollY-hh*.1)/(hh*.3)));nameEls.forEach(el=>{el.style.opacity=nm.toFixed(3);el.style.transform=`translateY(${((1-nm)*26).toFixed(1)}px)`});
   if(renderer){
     intro=Math.min(1,intro+dt*.5);
     mouse.x+=(mouse.tx-mouse.x)*Math.min(1,dt*4);mouse.y+=(mouse.ty-mouse.y)*Math.min(1,dt*4);
