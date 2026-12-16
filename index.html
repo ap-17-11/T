@@ -45,7 +45,7 @@ nav a{text-decoration:none;min-height:44px;display:flex;align-items:center;trans
 .pill:active{transform:scale(.97)}
 .center{position:absolute;left:50%;top:50%;transform:translate(-50%,-46%);text-align:center;width:min(92vw,1200px)}
 h1{font-size:calc(150*var(--u));line-height:.92;letter-spacing:-.015em;margin:0}
-h1 em{font-style:italic;color:#f7d9dd}
+h1 em{font-style:italic;color:#f7d9dd;display:inline-block;font-size:.58em;line-height:1;margin-top:.14em}
 .cap{margin:calc(40*var(--u)) auto 0;font-size:calc(20*var(--u));line-height:1.4;color:var(--mute);max-width:32ch}
 .go{margin:calc(34*var(--u)) auto 0;width:calc(60*var(--u));height:calc(60*var(--u));min-width:48px;min-height:48px;border-radius:50%;border:1.5px solid var(--ink);display:grid;place-items:center;color:var(--ink);background:transparent;transition:background-color .3s ease,color .3s ease,transform .16s var(--out);cursor:pointer;pointer-events:auto}
 .go svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round;transform:rotate(90deg)}
@@ -300,7 +300,7 @@ function rosePhotoFallbacks(){
 
 /* ---------- WebGL canopy ---------- */
 let renderer,scene,camera,mat,pts,running=true;const CAMZ=6,tmul=reduce?.3:1;
-const mouse={x:0,y:0,tx:0,ty:0};let hover=0,hoverT=0,drift=1,travel=0,intro=0,last=performance.now();
+const mouse={x:0,y:0,tx:0,ty:0};let hover=0,hoverT=0,drift=1,travel=0,intro=0,avoidAmt=0,last=performance.now();
 function build(){
   try{renderer=new THREE.WebGLRenderer({antialias:false,alpha:true,powerPreference:'high-performance'})}catch(e){renderer=null}
   if(!renderer){document.body.classList.add('nogl');return}
@@ -348,9 +348,9 @@ function build(){
   g.setAttribute('aSize',new THREE.Float32BufferAttribute(size,1));
   mat=new THREE.ShaderMaterial({
     transparent:true,depthWrite:false,
-    uniforms:{uTex:{value:tex},uTime:{value:0},uTravel:{value:0},uLen:{value:L},uMouse:{value:new THREE.Vector2()},uAspect:{value:innerWidth/innerHeight},uHover:{value:0},uScale:{value:innerHeight*.9},uFar:{value:56},uDim:{value:1}},
+    uniforms:{uTex:{value:tex},uTime:{value:0},uTravel:{value:0},uLen:{value:L},uMouse:{value:new THREE.Vector2()},uAspect:{value:innerWidth/innerHeight},uHover:{value:0},uScale:{value:innerHeight*.9},uFar:{value:56},uDim:{value:1},uAvoid:{value:0}},
     vertexShader:`
-uniform float uTime,uTravel,uLen,uAspect,uHover,uScale,uFar;uniform vec2 uMouse;
+uniform float uTime,uTravel,uLen,uAspect,uHover,uScale,uFar,uAvoid;uniform vec2 uMouse;
 attribute vec3 aDisp,aTint;attribute float aSeed,aKind,aSize;
 varying vec3 vTint;varying float vKind,vSeed,vFade,vGlow,vH,vHole;
 void main(){
@@ -369,6 +369,7 @@ void main(){
   float ml=length(dm);
   float inf=exp(-ml*ml/.09);
   ndc+=normalize(dm+1e-5)/vec2(uAspect,1.0)*inf*.16*(1.0-h);
+  float sdx=sign(ndc.x+1e-5);ndc.x=mix(ndc.x,sdx*(.74+.26*min(abs(ndc.x),1.2)),uAvoid*(1.0-h));
   cp.xy=ndc*cp.w;
   vHole=aKind>1.5?1.0:mix(smoothstep(.2,.62,length(vec2(ndc.x*.8,ndc.y*1.15))),1.0,h);
   gl_Position=cp;
@@ -473,9 +474,9 @@ function buildFall(tex){
   g.setAttribute('aA',new THREE.InstancedBufferAttribute(A,4));g.setAttribute('aB',new THREE.InstancedBufferAttribute(B,4));g.setAttribute('aTint',new THREE.InstancedBufferAttribute(C,3));
   g.instanceCount=n;
   fallMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,
-    uniforms:{uTex:{value:tex},uTime:{value:0},uScroll:{value:0},uDfar:{value:60},uDnear:{value:.6},uAspect:{value:innerWidth/innerHeight},uHover:{value:0},uCamZ:{value:CAMZ},uSpeed:{value:1.1},uMouse:{value:new THREE.Vector2()},uIntro:{value:0}},
+    uniforms:{uTex:{value:tex},uTime:{value:0},uScroll:{value:0},uDfar:{value:60},uDnear:{value:.6},uAspect:{value:innerWidth/innerHeight},uHover:{value:0},uCamZ:{value:CAMZ},uSpeed:{value:1.1},uMouse:{value:new THREE.Vector2()},uIntro:{value:0},uAvoid:{value:0}},
     vertexShader:`
-uniform float uTime,uScroll,uDfar,uDnear,uAspect,uHover,uCamZ,uSpeed;uniform vec2 uMouse;
+uniform float uTime,uScroll,uDfar,uDnear,uAspect,uHover,uCamZ,uSpeed,uAvoid;uniform vec2 uMouse;
 attribute vec4 aA,aB;attribute vec3 aTint;
 varying vec2 vUv;varying vec3 vTint;varying float vKind,vSeed,vFade,vGlow,vH,vBias,vHole;
 ${GL_ROT}
@@ -492,9 +493,10 @@ void main(){
   vec2 push=normalize(dm+1e-5)/vec2(uAspect,1.)*inf*.12;
   mv.xyz+=lp;
   vec4 cp=projectionMatrix*mv;cp.xy+=push*cp.w*(1.-h);
+  float sdx=sign(nc.x+1e-5);float nx=mix(nc.x,sdx*(.74+.26*min(abs(nc.x),1.2)),uAvoid*(1.-h));cp.x+=(nx-nc.x)*cp.w;
   gl_Position=cp;
-  vHole=mix(.15,1.,smoothstep(.14,.6,length(vec2(nc.x*.8,nc.y*1.15))));
-  vFade=smoothstep(uDfar,uDfar*.62,d)*smoothstep(.9,3.4,d);
+  vHole=mix(.15,1.,smoothstep(.14,.6,length(vec2(nx*.8,nc.y*1.15))));
+  vFade=smoothstep(uDfar,uDfar*.62,d)*smoothstep(.9,3.4,d)*mix(1.,.15+.85*smoothstep(4.,12.,d),uAvoid);
   vGlow=inf;vBias=max(0.,(4.5-d)*.8)+max(0.,(d-32.)*.05);
   vUv=uv;vTint=aTint;vKind=aB.y;vSeed=aA.w;
 }`,fragmentShader:GL_FRAG});
@@ -573,7 +575,7 @@ function makeBee(halo){
 function newPath(b,first){
   const s=Math.random()<.5?-1:1,r=(a,c)=>a+Math.random()*(c-a);
   const P=[[s*r(6,9),r(-3,3),-40],[-s*r(2,4),r(-2.5,2.5),-22],[s*r(1.4,3),r(-1.8,1.8),-9],[-s*r(1.1,2.4),r(-1.4,1.4),.2],[s*r(.9,2),r(-1,1.4),3.2],[s*r(7,9),r(2,5),4.4]].map(p=>new THREE.Vector3(p[0],p[1],p[2]));
-  b.path=new THREE.CatmullRomCurve3(P,false,'centripetal');
+  b.path=new THREE.CatmullRomCurve3(P,false,'centripetal');b.side=Math.random()<.5?-1:1;
   b.u=first!==undefined?first:0;b.dur=r(17,26);
   if(!b.follow){b.pos.copy(b.path.getPoint(Math.min(.999,b.u)));b.vel.set(0,0,0)}
 }
@@ -582,19 +584,20 @@ function buildBees(){
   const halo=haloTex(),n=touch?4:7,firsts=[.56,.38,.27,.16,.7,.47,.2];
   for(let i=0;i<n;i++){
     const m=makeBee(halo);scene.add(m.g);
-    const b={g:m.g,wings:m.wings,pos:new THREE.Vector3(),vel:new THREE.Vector3(),seed:Math.random()*10,s:.6+Math.random()*.22,vis:0,flip:0,follow:false};
+    const b={g:m.g,wings:m.wings,pos:new THREE.Vector3(),vel:new THREE.Vector3(),seed:Math.random()*10,s:.6+Math.random()*.22,vis:0,flip:0,follow:false,side:i%2?1:-1};
     newPath(b,firsts[i]);bees3.push(b);
   }
 }
 function stepBees(dt,t){
-  const act=performance.now()-cur.t<2800;
+  const act=performance.now()-cur.t<2800,av=avoidAmt;
   const camDirNdc=(nx,ny,dist)=>{V1.set(nx,ny,.5).unproject(camera).sub(camera.position).normalize();return V1.multiplyScalar(dist).add(camera.position)};
   bees3.forEach((b,i)=>{
-    b.follow=act&&i<2;
+    b.follow=act&&i<2&&av<.35;
     b.u+=dt*tmul/b.dur;
     if(b.u>=1){if(b.follow)b.u=.999;else newPath(b)}
     const pp=b.path.getPoint(Math.min(.999,b.u));
     pp.x+=Math.sin(t*2.3+b.seed*9)*.18;pp.y+=Math.sin(t*3.1+b.seed*5)*.15;
+    if(av>0){const dd=Math.max(1.5,CAMZ-pp.z),half=dd*Math.tan(camera.fov*Math.PI/360)*camera.aspect;pp.x+=(b.side*Math.max(Math.abs(pp.x),.9*half)-pp.x)*av}
     let tgt=pp;
     if(b.follow){const o=camDirNdc(mouse.x,mouse.y,4.4);tgt=o.add(V3.set(Math.cos(t*1.9+i*3)*.75,Math.sin(t*2.5+i)*.4+.35,Math.sin(t*1.6+i)*.5))}
     const k=b.follow?7:4.5,c=b.follow?5:3.6;
@@ -666,7 +669,7 @@ function drawPetals(dt,t){
     if(p.y>innerHeight+80||p.x<-120||p.x>innerWidth+120)Object.assign(p,newPetal(false));
     if(i>=nShow)continue;
     const sw=Math.sin(p.ph)*p.a,ox=-(pm.sx-.5)*60*(.2+p.z),oy=-(pm.sy-.5)*34*(.2+p.z);
-    petal(p,p.x+sw+ox,p.y+oy,layerA*vis*(.55+p.z*.45));
+    {const px0=p.x+sw+ox,e=Math.abs(px0/innerWidth-.5)*2,k=Math.min(1,Math.max(0,(e-.55)/.3));petal(p,px0,p.y+oy,layerA*vis*(.55+p.z*.45)*(1-avoidAmt*(1-k)))}
   }
   for(let i=burstP.length-1;i>=0;i--){const p=burstP[i];p.life-=dt;if(p.life<=0){burstP.splice(i,1);continue}
     p.vx*=Math.pow(.25,dt);p.vy=p.vy*Math.pow(.4,dt)+140*dt;p.x+=p.vx*dt+Math.sin(t*2+p.r)*20*dt;p.y+=p.vy*dt;p.r+=p.vr*dt;p.fl+=p.vf*dt;
@@ -780,18 +783,20 @@ function roseInit(){
 }
 
 /* ---------- loop ---------- */
-const ui=$('ui');
+const ui=$('ui');const nameEls=[...document.querySelectorAll('.center h1,.center .cap')];nameEls.forEach(el=>{el.style.opacity=0});
 function frame(now){
   const dt=Math.min(.05,(now-last)/1000);last=now;const t=now/1000;
   hover+=((hoverT?1:0)-hover)*Math.min(1,dt*(hoverT?1.6:2.2));
   drift+=((hoverT?0:1)-drift)*Math.min(1,dt*1.5);
+  const hh=innerHeight;avoidAmt+=((Math.min(1,Math.max(0,(scrollY-hh*.12)/(hh*.4))))-avoidAmt)*Math.min(1,dt*3);
+  const nm=Math.min(1,Math.max(0,(scrollY-hh*.05)/(hh*.3)));nameEls.forEach(el=>{el.style.opacity=nm.toFixed(3);el.style.transform=`translateY(${((1-nm)*26).toFixed(1)}px)`});
   if(renderer){
     intro=Math.min(1,intro+dt*.5);
     mouse.x+=(mouse.tx-mouse.x)*Math.min(1,dt*4);mouse.y+=(mouse.ty-mouse.y)*Math.min(1,dt*4);
     travel+=(reduce?0:dt*1.1*drift);
-    const hh=innerHeight,sd=Math.min(1,Math.max(0,(scrollY-hh*1.2)/(hh*1.2)));
-    const u=mat.uniforms;u.uTime.value=reduce?0:t;u.uTravel.value=travel+scrollY*.02*tmul;u.uMouse.value.set(mouse.x,mouse.y);u.uHover.value=hover;u.uDim.value=(1-.68*sd)*intro;
-    const f=fallMat.uniforms;f.uTime.value=t*tmul;f.uScroll.value=scrollY*.014*tmul;f.uHover.value=hover;f.uMouse.value.set(mouse.x,mouse.y);f.uIntro.value=intro*(1-.4*sd);
+    const sd=Math.min(1,Math.max(0,(scrollY-hh*1.2)/(hh*1.2)));
+    const u=mat.uniforms;u.uTime.value=reduce?0:t;u.uTravel.value=travel+scrollY*.02*tmul;u.uMouse.value.set(mouse.x,mouse.y);u.uHover.value=hover;u.uDim.value=(1-.68*sd)*intro;u.uAvoid.value=avoidAmt;
+    const f=fallMat.uniforms;f.uTime.value=t*tmul;f.uScroll.value=scrollY*.014*tmul;f.uHover.value=hover;f.uMouse.value.set(mouse.x,mouse.y);f.uIntro.value=intro*(1-.4*sd);f.uAvoid.value=avoidAmt;
     burstMat.uniforms.uNow.value=t;
     camera.position.set(mouse.x*.7+Math.sin(t*.15)*.25,mouse.y*.4+Math.cos(t*.11)*.18,CAMZ);
     camera.lookAt(mouse.x*.25,mouse.y*.12,-12);
